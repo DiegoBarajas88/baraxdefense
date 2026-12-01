@@ -6,13 +6,21 @@
 - El sitio solo consulta la base cuando alguien entra a `/oportunidades` con usuario; si nadie entra en 7 días, se pausa.
 
 ## Keep-alive
-- `api/keepalive.js` hace una consulta real (`select id from opportunities limit 1`) y no devuelve datos.
-- `vercel.json` → `crons` lo llama **una vez al día** a las 09:17 UTC (04:17 Bogotá). El plan Hobby de Vercel
-  permite crons diarios.
-- Protección: crear en Vercel (Project Settings → Environment Variables, Production) la variable `CRON_SECRET`
-  con un texto aleatorio largo. Vercel Cron la envía sola en el encabezado `Authorization`; sin ella el endpoint
-  responde 401. Si la variable no existe, el endpoint queda abierto (solo responde `ok`, no expone datos).
-- Verificar: Vercel → proyecto → Settings → Cron Jobs → **Run** y revisar que el log diga 200.
+- `api/keepalive.js` **escribe** en `public.keepalive` (una sola fila: `pinged_at`, `source`) y lee 1 fila de
+  `opportunities`. No devuelve datos. La tabla está en `supabase/keepalive.sql` (creada en producción el 2026-12-01).
+- Dos llamadores:
+  - `vercel.json` → `crons`: **una vez al día** a las 09:17 UTC (Vercel Hobby lo corre dentro de esa hora; el
+    2026-12-01 llegó a las 09:37 UTC). Hobby no permite más de un cron al día.
+  - `.github/workflows/supabase-keepalive.yml`: **cada 6 horas** (y a mano con *Run workflow*).
+- Por qué los dos: el 2026-11-30 llegó otro aviso de pausa aunque el cron diario funcionaba; una lectura diaria
+  de 1 fila no le bastó a Supabase.
+- GitHub apaga los workflows programados de un repo público tras **60 días sin cambios** en el repo y avisa por
+  correo; si pasa, entrar a Actions → *Supabase keep-alive* → **Enable workflow**.
+- Protección opcional: crear `CRON_SECRET` (texto aleatorio largo) en Vercel (Production) **y** como secreto del
+  repo en GitHub (Settings → Secrets → Actions) con el mismo valor. Vercel Cron lo envía solo; el workflow lo
+  manda en `Authorization`. Sin la variable el endpoint queda abierto (solo responde `ok`).
+- Verificar: `select * from public.keepalive;` en el SQL Editor muestra la última llamada y quién la hizo
+  (`vercel-cron`, `github-actions` o `manual`).
 
 ## Si ya lo pausaron
 Entrar a https://supabase.com/dashboard/project/kxkyjdcmlbznifcijidq y pulsar **Restore project**.

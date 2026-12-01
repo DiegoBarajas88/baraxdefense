@@ -1,0 +1,23 @@
+# Keep-alive de Supabase (BaraxDefense, plan Free): llama /api/keepalive cada 6 horas,
+# además del cron diario de Vercel. Ver docs/supabase-keepalive.md.
+name: Supabase keep-alive
+
+on:
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Llamar /api/keepalive
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl -fsS --retry 3 --retry-delay 20 --max-time 30 \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "https://www.baraxdefense.com/api/keepalive?source=github-actions"
